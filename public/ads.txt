@@ -1,1 +1,5 @@
 google.com, pub-1964322218267259, DIRECT, f08c47fec0942fa0
+
+# AdCash - Replace YOUR_ADCASH_PUBLISHER_ID with the exact line from your AdCash publisher panel
+# Example (check your panel for the real line):
+# adcash.com, YOUR_ADCASH_PUBLISHER_ID, DIRECT

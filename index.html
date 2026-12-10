@@ -69,27 +69,26 @@
       content="Discover anime, explore new releases, and watch your favorite anime free in HD on AniVault."
     />
     <meta name="twitter:image" content="https://www.anivault.online/landing/zoro-hero.webp" />
-    
 
-    <!-- Monetization -->
-    <meta name="monetag" content="9752b4303be44bfc97d3c22e2631a050">
-   <script id="aclib" type="text/javascript" src="//acscdn.com/script/aclib.js"></script>
+    <!-- Monetization (AdCash + Monetag) -->
+    <meta name="monetag" content="9752b4303be44bfc97d3c22e2631a050" />
+
+    <!-- AdCash library (HTTPS - fixes mixed content / loading issues) -->
+    <script id="aclib" type="text/javascript" src="https://acscdn.com/script/aclib.js"></script>
     <script type="text/javascript">
-    aclib.runVideoSlider({
-        zoneId: '12545006',
-    });
+      // 1. Video Slider (outstream floating video ad)
+      if (typeof aclib !== "undefined" && typeof aclib.runVideoSlider === "function") {
+        aclib.runVideoSlider({ zoneId: "12545006" });
+      }
+
+      // 2. AutoTag (multi-format)
+      if (typeof aclib !== "undefined" && typeof aclib.runAutoTag === "function") {
+        aclib.runAutoTag({ zoneId: "zxwkzj4rg8" });
+      }
     </script>
-    <script type="text/javascript">
-    aclib.runAutoTag({
-        zoneId: 'zxwkzj4rg8',
-    });
-</script>
-
-
   </head>
   <body class="bg-[#07070c] text-slate-100 antialiased selection:bg-amber-400 selection:text-slate-950">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <!-- monetization -->
   </body>
 </html>

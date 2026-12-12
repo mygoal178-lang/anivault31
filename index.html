@@ -73,7 +73,10 @@
     <!-- Monetization (AdCash + Monetag) -->
     <meta name="monetag" content="9752b4303be44bfc97d3c22e2631a050" />
 
-    <!-- AdCash library (HTTPS - fixes mixed content / loading issues) -->
+    <!-- Google IMA SDK – required for in-stream VAST pre-roll (zone 12545122) -->
+    <script src="https://imasdk.googleapis.com/js/sdkloader/ima3.js"></script>
+
+    <!-- AdCash library (HTTPS) -->
     <script id="aclib" type="text/javascript" src="https://acscdn.com/script/aclib.js"></script>
     <script type="text/javascript">
       // 1. Video Slider (outstream floating video ad)
@@ -85,13 +88,12 @@
       if (typeof aclib !== "undefined" && typeof aclib.runAutoTag === "function") {
         aclib.runAutoTag({ zoneId: "zxwkzj4rg8" });
       }
-    </script>
-    <script type="text/javascript">
-    aclib.runInterstitial({
-        zoneId: '12545282',
-    });
-</script>
 
+      // 3. Interstitial
+      if (typeof aclib !== "undefined" && typeof aclib.runInterstitial === "function") {
+        aclib.runInterstitial({ zoneId: "12545282" });
+      }
+    </script>
   </head>
   <body class="bg-[#07070c] text-slate-100 antialiased selection:bg-amber-400 selection:text-slate-950">
     <div id="root"></div>

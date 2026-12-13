@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Sparkles, Flame, TrendingUp, Compass, Search } from 'lucide-react';
 import { HeroCarousel } from '../components/HeroCarousel';
 import { AnimeCarousel } from '../components/AnimeCarousel';
+import { SmartlinkButtons } from '../components/SmartlinkButtons';
 import { api } from '../services/api';
 import { SiteAnime, JikanAnime } from '../types';
 
@@ -89,6 +90,9 @@ export function HomePage({ navigate }: HomePageProps) {
     <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 space-y-8 w-full max-w-full overflow-x-hidden">
       {/* Hero Carousel Section */}
       {heroSlides.length > 0 && <HeroCarousel items={heroSlides} navigate={navigate} />}
+
+      {/* Adsterra Smartlinks */}
+      <SmartlinkButtons className="py-1" />
 
       {/* Home Page Search Section */}
       <section className="rounded-2xl sm:rounded-3xl border border-white/10 bg-gradient-to-r from-[#0d0d18] via-[#08080c] to-[#120a14] p-4 sm:p-6 shadow-2xl w-full">

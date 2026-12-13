@@ -19,6 +19,14 @@ These Smartlinks were added following the Adsterra publisher guide ("Paste the l
 
 ## Where they are used
 
-- **Landing page** (`src/pages/LandingPage.tsx`) — two buttons under the main "Enter AniVault" CTA.
+Reusable component: `src/components/SmartlinkButtons.tsx`
+
+| Page | File |
+|------|------|
+| Landing | `src/pages/LandingPage.tsx` |
+| Home | `src/pages/HomePage.tsx` |
+| Genres | `src/pages/GenresPage.tsx` |
+| Search | `src/pages/SearchPage.tsx` |
+| Updated | `src/pages/UpdatedPage.tsx` |
 
 You can also place these URLs on social bios, buttons, or simple pre-landing HTML pages for better conversion.

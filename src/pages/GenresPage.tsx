@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Sparkles, Film } from 'lucide-react';
+import { SmartlinkButtons } from '../components/SmartlinkButtons';
 import { api } from '../services/api';
 
 interface GenresPageProps {
@@ -34,6 +35,9 @@ export function GenresPage({ navigate }: GenresPageProps) {
           Select a category to discover anime series matching your preference
         </p>
       </div>
+
+      {/* Adsterra Smartlinks */}
+      <SmartlinkButtons />
 
       {isLoading ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 animate-pulse">

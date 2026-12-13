@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Check,
   Compass,
+  ExternalLink,
   Flame,
   Menu,
   Play,
@@ -21,6 +22,20 @@ const mobileLinks = [
   { label: 'Trending', route: '/search?sort=trending', icon: Flame },
   { label: 'New Releases', route: '/search?sort=popular', icon: Sparkles },
   { label: 'Recently Updated', route: '/updated', icon: Sparkles },
+];
+
+/** Adsterra Smartlinks — place on landing pages as buttons (see Adsterra publisher guide) */
+const SMARTLINKS = [
+  {
+    id: 'sl1',
+    url: 'https://asiafilm.org/4/e9b8dc3c5c5c75d1dfc54dd05cbc186e',
+    label: 'Special Offer 1',
+  },
+  {
+    id: 'sl2',
+    url: 'https://asiafilm.org/4/fafa0dfa098cf1262460e1609984deea',
+    label: 'Special Offer 2',
+  },
 ];
 
 export function LandingPage({ navigate }: LandingPageProps) {
@@ -164,6 +179,22 @@ export function LandingPage({ navigate }: LandingPageProps) {
             Enter AniVault
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </button>
+
+          {/* Adsterra Smartlinks — placed as buttons on landing page (Adsterra guide) */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            {SMARTLINKS.map((link) => (
+              <a
+                key={link.id}
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer sponsored"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-5 py-2.5 text-[11px] font-bold uppercase tracking-wide text-slate-200 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-white"
+              >
+                {link.label}
+                <ExternalLink className="h-3.5 w-3.5 opacity-70" />
+              </a>
+            ))}
+          </div>
         </div>
 
         <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-slate-500">

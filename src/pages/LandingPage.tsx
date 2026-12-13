@@ -11,7 +11,6 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { SmartlinkButtons } from '../components/SmartlinkButtons';
 
 interface LandingPageProps {
   navigate: (route: string) => void;
@@ -165,11 +164,6 @@ export function LandingPage({ navigate }: LandingPageProps) {
             Enter AniVault
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </button>
-
-          {/* Adsterra Smartlinks */}
-          <div className="mt-4">
-            <SmartlinkButtons />
-          </div>
         </div>
 
         <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-slate-500">

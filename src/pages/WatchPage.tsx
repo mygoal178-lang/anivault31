@@ -36,18 +36,26 @@ interface WatchData {
   hasNext: boolean;
 }
 
+/** True if the episode record has at least one usable stream URL. */
+function episodeHasStreams(ep: LocalEpisodeRecord | null | undefined): boolean {
+  if (!ep) return false;
+  if (ep.video_url && String(ep.video_url).trim()) return true;
+  if (Array.isArray(ep.server_urls) && ep.server_urls.some((u) => u && String(u).trim())) return true;
+  if (Array.isArray(ep.sub) && ep.sub.some((s) => s?.embedUrl && String(s.embedUrl).trim())) return true;
+  if (Array.isArray(ep.dub) && ep.dub.some((s) => s?.embedUrl && String(s.embedUrl).trim())) return true;
+  return false;
+}
+
 export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
   const { toggleFavorite, isFavorite, showToast } = useAuth();
 
   const [data, setData] = useState<WatchData | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
-  // Soft switch: true only while waiting for API when we could NOT optimistically switch
+  // True from the moment the user changes episode until API returns playable data
   const [isEpisodeSwitching, setIsEpisodeSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Track last successfully loaded anime so we can detect same-anime episode switches
   const lastLoadedMalIdRef = useRef<number | null>(null);
-  // Track which episode the current `data.episode` corresponds to (for optimistic sync)
   const dataEpNumRef = useRef<number | null>(null);
 
   // Player Options & State
@@ -68,7 +76,6 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
   const [activeServerId, setActiveServerId] = useState('server-1');
   const [isReportOpen, setIsReportOpen] = useState(false);
 
-  // Sync player preferences to localStorage
   useEffect(() => {
     localStorage.setItem('anivault_autoplay', String(autoPlay));
     localStorage.setItem('anistream_autoplay', String(autoPlay));
@@ -84,59 +91,40 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
     localStorage.setItem('anistream_autoskip', String(autoSkip));
   }, [autoSkip]);
 
-  /**
-   * Instantly apply a target episode from already-loaded allEpisodes.
-   * Returns true if optimistic switch succeeded (player can update immediately).
-   */
-  function applyOptimisticEpisode(prev: WatchData, targetEp: number): WatchData | null {
+  /** Soft-update episode metadata from allEpisodes (title, hasPrev/hasNext) without claiming streams. */
+  function softUpdateFromList(prev: WatchData, targetEp: number): WatchData {
     const list = prev.allEpisodes || [];
     const found = list.find((e) => Number(e.episode_number) === Number(targetEp));
-    if (!found) return null;
-
-    const nums = list.map((e) => Number(e.episode_number)).sort((a, b) => a - b);
+    const nums = list.map((e) => Number(e.episode_number));
     const hasPrev = nums.some((n) => n < targetEp);
     const hasNext = nums.some((n) => n > targetEp);
 
-    return {
-      ...prev,
-      episode: found,
-      hasPrev,
-      hasNext,
-    };
+    if (found) {
+      return { ...prev, episode: found, hasPrev, hasNext };
+    }
+    // Keep previous episode object but update nav flags for the new target
+    return { ...prev, hasPrev, hasNext };
   }
 
-  // Fetch episode details — optimistic local switch first, then background API refresh
+  // Fetch episode details
   useEffect(() => {
     let isMounted = true;
 
     async function loadEpisodeData() {
-      const isSameAnime =
-        data != null &&
-        lastLoadedMalIdRef.current === malId;
+      const isSameAnime = data != null && lastLoadedMalIdRef.current === malId;
+      const alreadyOnThisEp = isSameAnime && dataEpNumRef.current === epNum && episodeHasStreams(data?.episode);
 
-      // --- OPTIMISTIC PATH: same anime + we already have allEpisodes ---
-      if (isSameAnime && data) {
-        // Already showing this episode? still refresh in background but no UI flicker
-        if (dataEpNumRef.current === epNum && data.episode) {
-          // background refresh only
-        } else {
-          const optimistic = applyOptimisticEpisode(data, epNum);
-          if (optimistic) {
-            // Instant UI + video update from local list
-            setData(optimistic);
-            dataEpNumRef.current = epNum;
-            setIsEpisodeSwitching(false);
-            setError(null);
-            // Reset server selection so the first server of the new episode is used
-            setActiveServerId('server-1');
-          } else {
-            // Episode not in local list — show overlay until API returns
-            setIsEpisodeSwitching(true);
-            setError(null);
-          }
-        }
+      if (alreadyOnThisEp) {
+        // Background refresh only — no loading UI
+      } else if (isSameAnime) {
+        // Same anime, different episode → keep page, show player loading until API
+        setIsEpisodeSwitching(true);
+        setError(null);
+        setActiveServerId('server-1');
+        // Soft-update list/breadcrumb metadata immediately (does NOT clear loading)
+        setData((prev) => (prev ? softUpdateFromList(prev, epNum) : prev));
       } else {
-        // Different anime or first load → full skeleton
+        // First load / different anime
         setIsLoading(true);
         setIsEpisodeSwitching(false);
         setError(null);
@@ -149,10 +137,11 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
         dataEpNumRef.current = epNum;
         lastLoadedMalIdRef.current = malId;
         setError(null);
+        // Pick first available server for the new episode
+        setActiveServerId('server-1');
       } catch (err: any) {
         if (!isMounted) return;
         if (isSameAnime && data) {
-          // Keep optimistic/previous data visible
           setError(err.message || 'Episode not available.');
         } else {
           setError(err.message || 'Episode not available.');
@@ -169,7 +158,6 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
 
     if (malId && epNum) {
       loadEpisodeData();
-      // Only hard-scroll on first load / anime change
       const isSoft = data != null && lastLoadedMalIdRef.current === malId;
       if (!isSoft) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -179,10 +167,10 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
     return () => {
       isMounted = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally depend only on route params
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [malId, epNum]);
 
-  // SEO: noindex watch/episode pages so Google focuses on /anime/ pages
+  // SEO
   useEffect(() => {
     if (!data) return;
     const localAnime = data.localAnime;
@@ -219,9 +207,11 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
     return () => setJsonLd(null);
   }, [data, malId, epNum]);
 
-  // Assemble server options from the *current* episode (updates immediately after optimistic switch)
   const serverOptions = useMemo(() => {
     if (!data?.episode) return [];
+    // While switching, don't feed incomplete optimistic episode streams into the player
+    if (isEpisodeSwitching) return [];
+
     const ep = data.episode;
     const list: Array<{
       id: string;
@@ -248,7 +238,6 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
           }
         });
       }
-
       if (hasExplicitDub) {
         ep.dub.forEach((s, idx) => {
           if (s?.embedUrl && s.embedUrl.trim()) {
@@ -274,7 +263,6 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
       if (ep.video_url && !rawList.includes(ep.video_url.trim())) {
         rawList.unshift(ep.video_url.trim());
       }
-
       rawList.forEach((url, idx) => {
         list.push({
           id: `server-${idx}`,
@@ -287,26 +275,24 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
     }
 
     return list;
-  }, [data?.episode]);
+  }, [data?.episode, isEpisodeSwitching]);
 
-  // Keep activeServerId in sync with available options
   useEffect(() => {
     if (serverOptions.length > 0) {
       const exists = serverOptions.some((s) => s.id === activeServerId);
       if (!exists) {
         setActiveServerId(serverOptions[0].id);
       }
-    } else {
+    } else if (!isEpisodeSwitching) {
       setActiveServerId('');
     }
-  }, [serverOptions, activeServerId]);
+  }, [serverOptions, activeServerId, isEpisodeSwitching]);
 
   const activeServerIndex = useMemo(() => {
     const idx = serverOptions.findIndex((s) => s.id === activeServerId);
     return idx >= 0 ? idx : 0;
   }, [serverOptions, activeServerId]);
 
-  // Full-page skeleton ONLY on first load / different anime
   if (isLoading && !data) {
     return (
       <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-6 space-y-6 animate-pulse">
@@ -363,9 +349,7 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
     'Anime';
   const isWatchlisted = isFavorite(malId);
   const currentServerObj = serverOptions[activeServerIndex] || serverOptions[0];
-
-  // Player only gets the new URL after optimistic/API update; key forces full remount on ep change
-  const playerVideoUrl = currentServerObj?.url || episode.video_url || '';
+  const playerVideoUrl = currentServerObj?.url || (!isEpisodeSwitching ? episode.video_url || '' : '');
 
   return (
     <div id="anivault-watch-page" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
@@ -376,7 +360,6 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
         </div>
       )}
 
-      {/* Top Breadcrumb Navigation */}
       <div className="flex items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2 text-slate-400 overflow-hidden text-ellipsis whitespace-nowrap">
           <button
@@ -408,40 +391,45 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
         <div className="lg:col-span-8 space-y-4">
-          {/* Video player — key forces full remount so iframe/native stream resets on episode change */}
+          {/* Player area: loading frame while API is fetching the new episode stream */}
           <div className="relative">
-            <VideoPlayer
-              key={`player-${malId}-${epNum}`}
-              videoUrl={playerVideoUrl}
-              serverUrls={serverOptions.map((s) => s.url)}
-              title={episode.title}
-              animeTitle={animeTitle}
-              animeMalId={malId}
-              episodeNumber={epNum}
-              hasPrev={hasPrev}
-              hasNext={hasNext}
-              onPrev={() => navigate(watchPath(malId, epNum - 1, animeTitle))}
-              onNext={() => navigate(watchPath(malId, epNum + 1, animeTitle))}
-              posterUrl={episode.thumbnail_url}
-              subtitleUrl={episode.subtitle_url}
-              autoPlay={autoPlay}
-              autoNext={autoNext}
-              autoSkip={autoSkip}
-              lightsOff={lightsOff}
-              activeServerIndex={activeServerIndex}
-              onServerIndexChange={(idx) => {
-                const srv = serverOptions[idx];
-                if (srv) setActiveServerId(srv.id);
-              }}
-              onFullscreenChange={setIsFullscreen}
-            />
-            {isEpisodeSwitching && (
-              <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-black/55 backdrop-blur-[2px]">
-                <div className="flex flex-col items-center gap-2">
-                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-purple-400 border-t-transparent" />
-                  <span className="text-xs font-semibold text-slate-200">Loading Episode {epNum}…</span>
+            {isEpisodeSwitching ? (
+              <div
+                id="anivault-video-container"
+                className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a12]"
+              >
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-b from-[#0d0d18] to-[#08080c]">
+                  <div className="h-10 w-10 animate-spin rounded-full border-2 border-purple-400 border-t-transparent" />
+                  <p className="text-sm font-semibold text-slate-200">Loading Episode {epNum}…</p>
+                  <p className="text-xs text-slate-500">Fetching stream servers</p>
                 </div>
               </div>
+            ) : (
+              <VideoPlayer
+                key={`player-${malId}-${epNum}`}
+                videoUrl={playerVideoUrl}
+                serverUrls={serverOptions.map((s) => s.url)}
+                title={episode.title}
+                animeTitle={animeTitle}
+                animeMalId={malId}
+                episodeNumber={epNum}
+                hasPrev={hasPrev}
+                hasNext={hasNext}
+                onPrev={() => navigate(watchPath(malId, epNum - 1, animeTitle))}
+                onNext={() => navigate(watchPath(malId, epNum + 1, animeTitle))}
+                posterUrl={episode.thumbnail_url}
+                subtitleUrl={episode.subtitle_url}
+                autoPlay={autoPlay}
+                autoNext={autoNext}
+                autoSkip={autoSkip}
+                lightsOff={lightsOff}
+                activeServerIndex={activeServerIndex}
+                onServerIndexChange={(idx) => {
+                  const srv = serverOptions[idx];
+                  if (srv) setActiveServerId(srv.id);
+                }}
+                onFullscreenChange={setIsFullscreen}
+              />
             )}
           </div>
 
@@ -474,15 +462,23 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
             onToggleWatchlist={() => toggleFavorite(malId)}
           />
 
-          <ServerSelector
-            episodeNumber={epNum}
-            servers={serverOptions}
-            activeServerId={activeServerId}
-            onSelectServer={(srv) => {
-              setActiveServerId(srv.id);
-              showToast(`Switched to ${srv.name}`);
-            }}
-          />
+          {/* Hide the "no server" banner while we're still loading the episode */}
+          {isEpisodeSwitching ? (
+            <div className="rounded-xl border border-purple-500/30 bg-purple-950/20 px-4 py-3 text-xs text-purple-200 flex items-center gap-2">
+              <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-purple-400 border-t-transparent shrink-0" />
+              <span>Loading servers for Episode {epNum}…</span>
+            </div>
+          ) : (
+            <ServerSelector
+              episodeNumber={epNum}
+              servers={serverOptions}
+              activeServerId={activeServerId}
+              onSelectServer={(srv) => {
+                setActiveServerId(srv.id);
+                showToast(`Switched to ${srv.name}`);
+              }}
+            />
+          )}
 
           <EpisodeListSection
             animeMalId={malId}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -40,7 +40,11 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
   } | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
+  // Soft switch: true when changing episode on the *same* anime (keeps page UI, only shows light overlay)
+  const [isEpisodeSwitching, setIsEpisodeSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Track last successfully loaded anime so we can detect same-anime episode switches
+  const lastLoadedMalIdRef = useRef<number | null>(null);
 
   // Player Options & State
   const [autoPlay, setAutoPlay] = useState(() => {
@@ -76,36 +80,64 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
     localStorage.setItem('anistream_autoskip', String(autoSkip));
   }, [autoSkip]);
 
-  // Fetch episode details
+  // Fetch episode details — soft switch when only epNum changes on the same anime
   useEffect(() => {
     let isMounted = true;
     async function loadEpisodeData() {
-      setIsLoading(true);
-      setError(null);
+      // Soft switch: we already have data for this anime → keep UI, only overlay player
+      const isSameAnime =
+        data != null &&
+        lastLoadedMalIdRef.current === malId &&
+        (data.localAnime?.mal_id === malId || data.localAnime?.id === malId);
+
+      if (isSameAnime) {
+        setIsEpisodeSwitching(true);
+        setError(null);
+      } else {
+        setIsLoading(true);
+        setIsEpisodeSwitching(false);
+        setError(null);
+      }
+
       try {
         const res = await api.getEpisodeDetails(malId, epNum);
         if (isMounted) {
           setData(res);
+          lastLoadedMalIdRef.current = malId;
+          setError(null);
         }
       } catch (err: any) {
         if (isMounted) {
-          setError(err.message || 'Episode not available.');
+          // On soft switch failure, keep previous data visible and show toast-like error
+          if (isSameAnime) {
+            setError(err.message || 'Episode not available.');
+          } else {
+            setError(err.message || 'Episode not available.');
+            setData(null);
+          }
         }
       } finally {
         if (isMounted) {
           setIsLoading(false);
+          setIsEpisodeSwitching(false);
         }
       }
     }
 
     if (malId && epNum) {
       loadEpisodeData();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      // Only hard-scroll on first load / anime change; soft switches stay where the user is
+      const isSoft =
+        data != null && lastLoadedMalIdRef.current === malId;
+      if (!isSoft) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     }
 
     return () => {
       isMounted = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally depend only on route params
   }, [malId, epNum]);
 
   // SEO: noindex watch/episode pages so Google focuses on /anime/ pages
@@ -235,7 +267,8 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
     return idx >= 0 ? idx : 0;
   }, [serverOptions, activeServerId]);
 
-  if (isLoading) {
+  // Full-page skeleton ONLY on first load / different anime (not on episode switch)
+  if (isLoading && !data) {
     return (
       <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-6 space-y-6 animate-pulse">
         <div className="h-6 w-48 rounded-lg bg-white/5" />
@@ -253,7 +286,8 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
     );
   }
 
-  if (error || !data) {
+  // Hard error with no previous data to fall back on
+  if ((error && !data) || (!isLoading && !data)) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center">
         <AlertCircle className="mx-auto h-12 w-12 text-rose-500 mb-4" />
@@ -277,8 +311,9 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
     );
   }
 
-  const { episode, allEpisodes, localAnime, hasPrev, hasNext } = data;
-  const animeMeta = data.anilist || data.jikan;
+  // At this point we always have data (either current or previous while soft-switching)
+  const { episode, allEpisodes, localAnime, hasPrev, hasNext } = data!;
+  const animeMeta = data!.anilist || data!.jikan;
   const animeTitle =
     localAnime?.custom_title ||
     animeMeta?.title_english ||
@@ -294,6 +329,14 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
 
   return (
     <div id="anivault-watch-page" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
+      {/* Soft-switch error banner (keeps page visible) */}
+      {error && data && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-950/40 px-4 py-2.5 text-xs text-rose-200 flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
       {/* Top Breadcrumb Navigation */}
       <div className="flex items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2 text-slate-400 overflow-hidden text-ellipsis whitespace-nowrap">
@@ -328,31 +371,41 @@ export function WatchPage({ malId, epNum, navigate }: WatchPageProps) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
         {/* LEFT COLUMN: Video Player, Controls, Servers, Episode List, Anime Info, Share, Comments */}
         <div className="lg:col-span-8 space-y-4">
-          {/* 1. Video Player Container */}
-          <VideoPlayer
-            videoUrl={currentServerObj?.url || episode.video_url || ''}
-            serverUrls={serverOptions.map((s) => s.url)}
-            title={episode.title}
-            animeTitle={animeTitle}
-            animeMalId={malId}
-            episodeNumber={epNum}
-            hasPrev={hasPrev}
-            hasNext={hasNext}
-            onPrev={() => navigate(watchPath(malId, epNum - 1, animeTitle))}
-            onNext={() => navigate(watchPath(malId, epNum + 1, animeTitle))}
-            posterUrl={episode.thumbnail_url}
-            subtitleUrl={episode.subtitle_url}
-            autoPlay={autoPlay}
-            autoNext={autoNext}
-            autoSkip={autoSkip}
-            lightsOff={lightsOff}
-            activeServerIndex={activeServerIndex}
-            onServerIndexChange={(idx) => {
-              const srv = serverOptions[idx];
-              if (srv) setActiveServerId(srv.id);
-            }}
-            onFullscreenChange={setIsFullscreen}
-          />
+          {/* 1. Video Player Container — with soft-switch overlay */}
+          <div className="relative">
+            <VideoPlayer
+              videoUrl={currentServerObj?.url || episode.video_url || ''}
+              serverUrls={serverOptions.map((s) => s.url)}
+              title={episode.title}
+              animeTitle={animeTitle}
+              animeMalId={malId}
+              episodeNumber={epNum}
+              hasPrev={hasPrev}
+              hasNext={hasNext}
+              onPrev={() => navigate(watchPath(malId, epNum - 1, animeTitle))}
+              onNext={() => navigate(watchPath(malId, epNum + 1, animeTitle))}
+              posterUrl={episode.thumbnail_url}
+              subtitleUrl={episode.subtitle_url}
+              autoPlay={autoPlay}
+              autoNext={autoNext}
+              autoSkip={autoSkip}
+              lightsOff={lightsOff}
+              activeServerIndex={activeServerIndex}
+              onServerIndexChange={(idx) => {
+                const srv = serverOptions[idx];
+                if (srv) setActiveServerId(srv.id);
+              }}
+              onFullscreenChange={setIsFullscreen}
+            />
+            {isEpisodeSwitching && (
+              <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-black/55 backdrop-blur-[2px]">
+                <div className="flex flex-col items-center gap-2">
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-purple-400 border-t-transparent" />
+                  <span className="text-xs font-semibold text-slate-200">Loading Episode {epNum}…</span>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* 2. Action Controls Bar directly under video */}
           <WatchControlsBar

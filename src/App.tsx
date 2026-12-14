@@ -54,6 +54,8 @@ function RouteFallback() {
   );
 }
 
+export type NavigateFn = (route: string, options?: { replace?: boolean }) => void;
+
 export function AppContent() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname + window.location.search);
 
@@ -65,10 +67,18 @@ export function AppContent() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const navigate = (route: string) => {
-    window.history.pushState({}, '', route);
-    setCurrentPath(route.startsWith('/') ? route : `/${route}`);
-    window.scrollTo(0, 0);
+  const navigate: NavigateFn = (route, options) => {
+    const path = route.startsWith('/') ? route : `/${route}`;
+    if (options?.replace) {
+      window.history.replaceState({}, '', path);
+    } else {
+      window.history.pushState({}, '', path);
+    }
+    setCurrentPath(path);
+    // Don't force scroll-to-top on replace (episode switches); keep it for real page navigations
+    if (!options?.replace) {
+      window.scrollTo(0, 0);
+    }
   };
 
   const pathname = currentPath.split('?')[0];
@@ -160,7 +170,6 @@ export function AppContent() {
     }
 
     // Watch without episode: /watch/:malId or /watch/:slug-malId → default to episode 1
-    // (missing epNum used to fall through to homepage)
     const watchNoEpMatch = pathname.match(/^\/watch\/([^/]+)$/);
     if (watchNoEpMatch) {
       const malId = parseMalIdFromSegment(watchNoEpMatch[1]);
@@ -198,42 +207,34 @@ export function AppContent() {
       );
     }
 
-    // Genres Page: /genres
     if (pathname === '/genres') {
       return <GenresPage navigate={navigate} />;
     }
 
-    // Watchlist Page: /watchlist
     if (pathname === '/watchlist') {
       return <WatchlistPage navigate={navigate} />;
     }
 
-    // Updated Anime Catalog Page: /updated and /updates
     if (pathname === '/updated' || pathname === '/updates') {
       return <UpdatedPage navigate={navigate} />;
     }
 
-    // History Page: /history
     if (pathname === '/history') {
       return <HistoryPage navigate={navigate} />;
     }
 
-    // Login / Register Page: /login
     if (pathname === '/login') {
       return <LoginPage navigate={navigate} />;
     }
 
-    // Admin Dashboard Page: /admin
     if (pathname === '/admin') {
       return <AdminDashboard navigate={navigate} />;
     }
 
-    // Public anime request page (no login required)
     if (pathname === '/request') {
       return <RequestPage navigate={navigate} />;
     }
 
-    // Legal / trust pages
     if (pathname === '/about') {
       return <LegalPage type="about" navigate={navigate} />;
     }
@@ -244,7 +245,6 @@ export function AppContent() {
       return <LegalPage type="terms" navigate={navigate} />;
     }
 
-    // Existing AniVault Homepage: /home
     return <HomePage navigate={navigate} />;
   };
 

@@ -23,7 +23,7 @@ function isBot(ua: string | null): boolean {
   return BOT_UA.test(ua);
 }
 
-/** Proper HTML escaping (previous version was a no-op for & < > ") */
+/** Proper HTML escaping */
 function escapeHtml(str: string): string {
   return String(str)
     .replace(/&/g, '&')
@@ -257,22 +257,32 @@ function buildAnimeHtml(opts: {
     </section>`;
   }
 
+  // Build TVSeries JSON-LD without invalid aggregateRating.
+  // Google requires ratingCount or reviewCount when aggregateRating is present.
+  // AniList supplies averageScore but not a reliable rating/review count, and we
+  // must not fabricate those values. Only emit aggregateRating when a genuine
+  // count is available (currently never).
   const jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'TVSeries',
     name: opts.title,
     description: (opts.description || opts.synopsis || '').slice(0, 300),
     url: opts.canonical,
-    image: opts.image || undefined,
   };
-  if (opts.score) jsonLd.aggregateRating = {
-    '@type': 'AggregateRating',
-    ratingValue: Number(opts.score),
-    bestRating: 10,
-  };
-  if (opts.episodes) jsonLd.numberOfEpisodes = Number(opts.episodes);
-  if (genres) jsonLd.genre = opts.genres;
-  if (opts.year) jsonLd.datePublished = String(opts.year);
+  if (opts.image) {
+    jsonLd.image = opts.image;
+  }
+  // Intentionally omit aggregateRating — no genuine ratingCount/reviewCount.
+  if (opts.episodes != null && opts.episodes !== '' && !Number.isNaN(Number(opts.episodes))) {
+    const n = Number(opts.episodes);
+    if (n > 0) jsonLd.numberOfEpisodes = n;
+  }
+  if (opts.genres && opts.genres.length > 0) {
+    jsonLd.genre = opts.genres;
+  }
+  if (opts.year != null && opts.year !== '') {
+    jsonLd.datePublished = String(opts.year);
+  }
 
   return `<!DOCTYPE html>
 <html lang="en">

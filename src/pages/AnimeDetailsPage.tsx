@@ -117,9 +117,8 @@ useEffect(() => {
   });
 
   // Structured data (TVSeries JSON-LD)
-  // Do NOT emit aggregateRating unless we have a genuine ratingCount or
-  // reviewCount. AniList provides score but not a reliable count, and Google
-  // flags AggregateRating without ratingCount/reviewCount as invalid.
+  // Omit aggregateRating: Google requires ratingCount or reviewCount, and we
+  // must not fabricate those. AniList score alone is not enough.
   const genresForLd = Array.isArray(jikan.genres)
     ? jikan.genres
         .map((g: any) => (typeof g === 'string' ? g : g.name))
@@ -493,18 +492,15 @@ useEffect(() => {
 
               {/* Range Selectors if large count */}
               {episodeRanges.length > 1 && !episodeSearchQuery && (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1">
                   {episodeRanges.map((range, idx) => (
                     <button
                       key={range.label}
-                      onClick={() => {
-                        setSelectedRangeIndex(idx);
-                        setEpisodeSearchQuery('');
-                      }}
-                      className={`rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                      onClick={() => setSelectedRangeIndex(idx)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
                         selectedRangeIndex === idx
-                          ? 'bg-purple-600 text-white'
-                          : 'border border-white/10 bg-white/5 text-slate-400 hover:border-purple-500/50 hover:text-purple-300'
+                          ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/20'
+                          : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
                       }`}
                     >
                       {range.label}
@@ -557,23 +553,27 @@ useEffect(() => {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">
+          /* EPISODE NUMBER GRID - ONLY UPLOADED EPISODES */
+          <div
+            id="episode-number-grid"
+            className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 xl:grid-cols-12"
+          >
             {displayedEpisodes.map((ep) => {
-              const epNum = Number(ep.episode_number);
-              const isLastWatched = lastWatchedEpNum === epNum;
+              const isWatched = lastWatchedEpNum === Number(ep.episode_number);
               return (
                 <button
-                  key={epNum}
-                  onClick={() => navigate(watchPath(malId, epNum, title))}
-                  className={`group relative flex aspect-square flex-col items-center justify-center rounded-xl border transition-all hover:scale-105 ${
-                    isLastWatched
-                      ? 'border-purple-500 bg-purple-600/30 text-purple-200'
-                      : 'border-white/10 bg-white/5 text-slate-300 hover:border-purple-500/50 hover:bg-purple-950/40 hover:text-white'
+                  key={`ep-btn-${ep.episode_number}-${ep.id}`}
+                  id={`episode-btn-${ep.episode_number}`}
+                  onClick={() => navigate(watchPath(malId, ep.episode_number, title))}
+                  className={`group relative flex h-11 items-center justify-center rounded-xl border text-sm font-black transition-all hover:scale-105 active:scale-95 ${
+                    isWatched
+                      ? 'border-purple-500 bg-purple-600 text-white shadow-lg shadow-purple-600/30'
+                      : 'border-white/10 bg-[#08080c] text-slate-300 hover:border-purple-500 hover:bg-purple-950/50 hover:text-white'
                   }`}
                 >
-                  <span className="text-sm font-black">{epNum}</span>
-                  {isLastWatched && (
-                    <CheckCircle2 className="absolute -right-1 -top-1 h-3.5 w-3.5 text-purple-400" />
+                  <span>{ep.episode_number}</span>
+                  {isWatched && (
+                    <CheckCircle2 className="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full bg-slate-950 text-purple-400" />
                   )}
                 </button>
               );
@@ -582,44 +582,33 @@ useEffect(() => {
         )}
       </section>
 
-      {/* Characters */}
+      {/* Characters Section */}
       {characters.length > 0 && (
-        <section className="rounded-3xl border border-white/5 bg-[#0a0a10] p-4 sm:p-7 md:p-8">
-          <div className="mb-5 flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-600/20 text-purple-400 border border-purple-500/30">
-              <Users className="h-4 w-4" />
-            </div>
-            <h2 className="text-xl font-black italic uppercase tracking-tight text-white sm:text-2xl">
+        <section className="rounded-3xl border border-white/5 bg-[#0a0a10] p-6 sm:p-8 backdrop-blur-md">
+          <div className="mb-6 flex items-center gap-2">
+            <Users className="h-5 w-5 text-purple-400" />
+            <h2 className="text-lg font-black italic uppercase tracking-tight text-white sm:text-xl">
               Characters
             </h2>
           </div>
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
-            {characters.map((c: any, i: number) => {
-              const char = c.character || c;
-              const name = char.name || char.name?.full || 'Character';
-              const img =
-                char.images?.jpg?.image_url ||
-                char.image?.large ||
-                char.image?.medium ||
-                '';
+
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {characters.map((item, idx) => {
+              const char = item.character;
               return (
                 <div
-                  key={char.mal_id || i}
-                  className="flex flex-col items-center text-center"
+                  key={char.mal_id || idx}
+                  className="flex items-center gap-3 rounded-2xl border border-white/5 bg-[#08080c] p-2.5"
                 >
-                  <div className="mb-2 h-20 w-20 overflow-hidden rounded-full border-2 border-purple-600/30 sm:h-24 sm:w-24">
-                    {img ? (
-                      <img src={img} alt={name} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-slate-800 text-slate-500">
-                        <Users className="h-6 w-6" />
-                      </div>
-                    )}
+                  <img
+                    src={char.images?.jpg?.image_url}
+                    alt={char.name}
+                    className="h-12 w-12 rounded-xl object-cover border border-white/10 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <h4 className="truncate text-xs font-bold text-white">{char.name}</h4>
+                    <p className="text-[10px] text-purple-400 font-bold truncate">{item.role}</p>
                   </div>
-                  <p className="text-xs font-bold text-white line-clamp-2">{name}</p>
-                  {c.role && (
-                    <p className="text-[10px] uppercase tracking-wider text-slate-500">{c.role}</p>
-                  )}
                 </div>
               );
             })}
@@ -629,25 +618,23 @@ useEffect(() => {
 
       {/* Trailer Modal */}
       {showTrailer && jikan.trailer?.embed_url && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-          onClick={() => setShowTrailer(false)}
-        >
-          <div
-            className="relative w-full max-w-3xl overflow-hidden rounded-2xl border border-white/10 bg-slate-950"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setShowTrailer(false)}
-              className="absolute right-3 top-3 z-10 rounded-full bg-black/60 p-2 text-white hover:bg-black"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <div className="aspect-video w-full">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
+          <div className="relative w-full max-w-4xl overflow-hidden rounded-3xl border border-slate-800 bg-slate-950 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
+              <h3 className="font-bold text-white">{title} - Official Trailer</h3>
+              <button
+                onClick={() => setShowTrailer(false)}
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="relative aspect-video w-full bg-black">
               <iframe
-                src={jikan.trailer.embed_url}
+                src={`${jikan.trailer.embed_url}?autoplay=1`}
                 title={`${title} Trailer`}
                 className="h-full w-full"
+                allow="autoplay; encrypted-media"
                 allowFullScreen
               />
             </div>

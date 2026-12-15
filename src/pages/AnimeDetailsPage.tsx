@@ -471,7 +471,28 @@ useEffect(() => {
           {/* Episode Filter Controls (if uploaded episodes exist) */}
           {uploadedEpisodes.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              {episodeRanges.length > 0 && (
+              {/* Quick Jump / Search Number */}
+              <div className="relative flex items-center">
+                <Search className="absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Find Ep #"
+                  value={episodeSearchQuery}
+                  onChange={(e) => setEpisodeSearchQuery(e.target.value)}
+                  className="h-8 w-28 sm:w-32 rounded-lg border border-white/10 bg-[#08080c] pl-8 pr-2.5 text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+                />
+                {episodeSearchQuery && (
+                  <button
+                    onClick={() => setEpisodeSearchQuery('')}
+                    className="absolute right-2 text-slate-400 hover:text-white"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+
+              {/* Range Selectors if large count */}
+              {episodeRanges.length > 1 && !episodeSearchQuery && (
                 <div className="flex flex-wrap gap-1.5">
                   {episodeRanges.map((range, idx) => (
                     <button
@@ -481,7 +502,7 @@ useEffect(() => {
                         setEpisodeSearchQuery('');
                       }}
                       className={`rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors ${
-                        selectedRangeIndex === idx && !episodeSearchQuery
+                        selectedRangeIndex === idx
                           ? 'bg-purple-600 text-white'
                           : 'border border-white/10 bg-white/5 text-slate-400 hover:border-purple-500/50 hover:text-purple-300'
                       }`}
@@ -491,26 +512,49 @@ useEffect(() => {
                   ))}
                 </div>
               )}
-              <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-                <input
-                  type="text"
-                  value={episodeSearchQuery}
-                  onChange={(e) => setEpisodeSearchQuery(e.target.value)}
-                  placeholder="Ep #"
-                  className="w-24 rounded-lg border border-white/10 bg-white/5 py-1.5 pl-8 pr-2 text-xs text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
-                />
-              </div>
             </div>
           )}
         </div>
 
-        {/* Episode Grid */}
+        {/* EPISODE CONTENT DISPLAY */}
         {uploadedEpisodes.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 text-center">
-            <Tv className="mb-3 h-10 w-10 text-slate-600" />
-            <p className="text-sm font-semibold text-slate-400">No episodes uploaded yet</p>
-            <p className="mt-1 text-xs text-slate-500">Check back later for new episodes.</p>
+          /* NO UPLOADED EPISODES EMPTY STATE */
+          <div
+            id="no-episodes-placeholder"
+            className="rounded-2xl border border-dashed border-white/10 bg-[#08080c] p-8 sm:p-12 text-center"
+          >
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-950/40 border border-purple-500/20 text-purple-400">
+              <Tv className="h-7 w-7" />
+            </div>
+            <h3 className="text-base font-bold text-white uppercase tracking-wide">
+              No episodes available yet.
+            </h3>
+            <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+              This anime exists in the catalog, but no episodes have been uploaded to the database yet.
+            </p>
+            {isAdmin && (
+              <button
+                id="empty-admin-upload-btn"
+                onClick={() => navigate('/admin')}
+                className="mt-5 inline-flex items-center gap-2 rounded-full bg-purple-600 px-5 py-2.5 text-xs font-black text-white hover:bg-purple-700 uppercase tracking-wider shadow-lg shadow-purple-600/20"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Upload Episode in Admin Panel</span>
+              </button>
+            )}
+          </div>
+        ) : displayedEpisodes.length === 0 ? (
+          /* Search Filter Empty State */
+          <div className="rounded-2xl border border-white/5 bg-[#08080c] p-8 text-center">
+            <p className="text-xs text-slate-400">
+              No uploaded episode found matching &quot;{episodeSearchQuery}&quot;.
+            </p>
+            <button
+              onClick={() => setEpisodeSearchQuery('')}
+              className="mt-3 text-xs font-bold text-purple-400 hover:text-purple-300"
+            >
+              Clear search
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">

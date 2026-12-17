@@ -11,7 +11,6 @@ import {
   Heart,
   History,
   Settings,
-  Eye,
   EyeOff,
   Loader2,
   UserPlus,
@@ -32,12 +31,12 @@ import {
   followUser,
   unfollowUser,
 } from '../services/profileService';
+import { ContinueWatchingSection } from '../components/profile/ContinueWatchingSection';
+import { MyAnimeListSection } from '../components/profile/MyAnimeListSection';
 
 interface ProfilePageProps {
   navigate: (route: string) => void;
-  /** username or user id from URL */
   profileKey?: string;
-  /** optional tab from query */
   initialTab?: string;
 }
 
@@ -65,7 +64,7 @@ const TABS: { id: ProfileTab; label: string; icon: React.ElementType }[] = [
 ];
 
 export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePageProps) {
-  const { user, supabaseUser, isLoading: authLoading, watchHistory, favorites } = useAuth();
+  const { user, isLoading: authLoading, watchHistory, favorites } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [stats, setStats] = useState({
     followers_count: 0,
@@ -80,8 +79,7 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
   const [following, setFollowing] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
 
-  const isOwnProfile =
-    Boolean(user && profile && (user.id === profile.id || (!profileKey && user.id)));
+  const isOwnProfile = Boolean(user && profile && user.id === profile.id);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -94,7 +92,6 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
         return;
       }
 
-      // Own profile: ensure username exists
       if (user && (key === user.id || !profileKey)) {
         await ensureUsername(user.id, user.name || user.email?.split('@')[0] || 'user');
       }
@@ -106,7 +103,6 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
         return;
       }
 
-      // Privacy: hide private profiles from non-owners
       if (p.is_public === false && user?.id !== p.id) {
         setError('This profile is private.');
         setProfile(null);
@@ -118,8 +114,7 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
       setStats(s);
 
       if (user && user.id !== p.id) {
-        const f = await isFollowing(user.id, p.id);
-        setFollowing(f);
+        setFollowing(await isFollowing(user.id, p.id));
       }
     } catch (e: any) {
       console.error(e);
@@ -205,22 +200,8 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
     profile.cover_url ||
     'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1600&q=80';
 
-  // Continue watching: latest unique anime from history
-  const continueItems = (() => {
-    if (!isOwnProfile) return [];
-    const seen = new Set<number>();
-    return watchHistory
-      .filter((h) => {
-        if (seen.has(h.anime_mal_id)) return false;
-        seen.add(h.anime_mal_id);
-        return !h.completed;
-      })
-      .slice(0, 8);
-  })();
-
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
-      {/* Cover + header */}
       <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-[#0a0a10]">
         <div className="relative h-36 sm:h-48 md:h-56 w-full overflow-hidden">
           <img src={cover} alt="" className="h-full w-full object-cover opacity-60" />
@@ -320,7 +301,6 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
           </div>
         </div>
 
-        {/* Stats row */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 px-4 sm:px-6 pb-5">
           {[
             { label: 'Followers', value: stats.followers_count, icon: Users },
@@ -342,8 +322,7 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-thin">
+      <div className="flex gap-1 overflow-x-auto pb-1">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -354,7 +333,7 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
               className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
                 active
                   ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30'
-                  : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white border border-transparent'
+                  : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -364,7 +343,6 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
         })}
       </div>
 
-      {/* Tab content */}
       <div className="rounded-3xl border border-white/5 bg-[#0a0a10] p-5 sm:p-6 min-h-[200px]">
         {tab === 'overview' && (
           <div className="space-y-6">
@@ -372,41 +350,24 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
               <h3 className="text-sm font-black uppercase tracking-wide text-white mb-3 border-l-4 border-rose-600 pl-3">
                 About
               </h3>
-              <p className="text-sm text-slate-300 leading-relaxed">
-                {profile.bio || 'No bio yet.'}
-              </p>
+              <p className="text-sm text-slate-300 leading-relaxed">{profile.bio || 'No bio yet.'}</p>
             </div>
 
-            {isOwnProfile && continueItems.length > 0 && (
+            {isOwnProfile && (
               <div>
-                <h3 className="text-sm font-black uppercase tracking-wide text-white mb-3 border-l-4 border-rose-600 pl-3">
-                  Continue Watching
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {continueItems.map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => navigate(`/watch/${item.anime_mal_id}/${item.episode_number}`)}
-                      className="flex items-center gap-3 rounded-2xl border border-white/5 bg-black/40 p-3 text-left hover:border-rose-600/40 transition-all"
-                    >
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-600/20 text-rose-400">
-                        <Play className="h-5 w-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-white truncate">
-                          Anime #{item.anime_mal_id}
-                        </p>
-                        <p className="text-[10px] text-slate-400">
-                          Ep {item.episode_number} ·{' '}
-                          {item.duration_seconds > 0
-                            ? Math.floor((item.progress_seconds / item.duration_seconds) * 100)
-                            : 0}
-                          %
-                        </p>
-                      </div>
-                    </button>
-                  ))}
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-black uppercase tracking-wide text-white border-l-4 border-rose-600 pl-3">
+                    Continue Watching
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setTab('continue')}
+                    className="text-[11px] font-bold text-rose-400 hover:text-rose-300"
+                  >
+                    View all
+                  </button>
                 </div>
+                <ContinueWatchingSection navigate={navigate} limit={6} />
               </div>
             )}
 
@@ -449,38 +410,15 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
           </div>
         )}
 
-        {tab === 'continue' && (
-          <div>
-            {!isOwnProfile ? (
-              <p className="text-sm text-slate-400">Continue Watching is only visible on your own profile.</p>
-            ) : continueItems.length === 0 ? (
-              <EmptyState
-                icon={Play}
-                title="Nothing to continue"
-                hint="Start watching an episode and progress will appear here."
-                actionLabel="Browse anime"
-                onAction={() => navigate('/home')}
-              />
-            ) : (
-              <div className="space-y-3">
-                {continueItems.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => navigate(`/watch/${item.anime_mal_id}/${item.episode_number}`)}
-                    className="flex w-full items-center justify-between rounded-2xl border border-white/5 bg-black/40 px-4 py-3 hover:border-rose-600/40 transition-all text-left"
-                  >
-                    <div>
-                      <p className="text-xs font-bold text-white">Anime #{item.anime_mal_id}</p>
-                      <p className="text-[10px] text-slate-400">Episode {item.episode_number}</p>
-                    </div>
-                    <span className="rounded-full bg-rose-600 px-3 py-1 text-[10px] font-black text-white">
-                      Resume
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+        {tab === 'continue' &&
+          (isOwnProfile ? (
+            <ContinueWatchingSection navigate={navigate} limit={24} />
+          ) : (
+            <p className="text-sm text-slate-400">Continue Watching is only visible on your own profile.</p>
+          ))}
+
+        {tab === 'list' && (
+          <MyAnimeListSection navigate={navigate} userId={profile.id} canEdit={isOwnProfile} />
         )}
 
         {tab === 'watchlist' && (
@@ -489,7 +427,7 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
             <p className="text-sm text-slate-300 mb-4">
               {isOwnProfile
                 ? `You have ${favorites.length} anime on your watchlist.`
-                : 'Watchlist preview coming in a later stage.'}
+                : 'Watchlist is private to each user.'}
             </p>
             {isOwnProfile && (
               <button
@@ -521,27 +459,19 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
           </div>
         )}
 
-        {(tab === 'list' || tab === 'reviews' || tab === 'achievements' || tab === 'followers' || tab === 'following') && (
+        {(tab === 'reviews' || tab === 'achievements' || tab === 'followers' || tab === 'following') && (
           <EmptyState
             icon={tab === 'achievements' ? Trophy : tab === 'reviews' ? MessageSquare : Users}
             title={
-              tab === 'list'
-                ? 'My Anime List'
-                : tab === 'reviews'
-                  ? 'Reviews'
-                  : tab === 'achievements'
-                    ? 'Achievements'
-                    : tab === 'followers'
-                      ? 'Followers'
-                      : 'Following'
-            }
-            hint={
-              tab === 'list'
-                ? 'Categorize anime as Watching, Completed, Plan to Watch, On Hold, or Dropped. Full UI in Stage 2.'
+              tab === 'reviews'
+                ? 'Reviews'
                 : tab === 'achievements'
-                  ? 'Earn badges by watching, reviewing, and engaging. Full unlock system in a later stage.'
-                  : 'Social lists and reviews will be fully interactive in the next stages.'
+                  ? 'Achievements'
+                  : tab === 'followers'
+                    ? 'Followers'
+                    : 'Following'
             }
+            hint="Full social features land in the next stages. Lists and Continue Watching are live now."
           />
         )}
       </div>

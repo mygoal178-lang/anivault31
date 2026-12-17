@@ -1,7 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { UserProfile, WatchHistoryRecord } from '../types';
 import { supabase, Session, User } from '../lib/supabase';
-import { getRandomAvatar, getDeterministicAvatar, getSafeAvatar } from '../lib/avatars';
+import { getRandomAvatar, getSafeAvatar } from '../lib/avatars';
+
+const USER_SELECT =
+  'id, email, name, username, display_name, avatar, cover_url, bio, location, is_public, total_xp, level, role, created_at, updated_at, last_seen_at';
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -21,12 +24,20 @@ interface AuthContextType {
   isFavorite: (malId: number) => boolean;
   saveProgress: (animeMalId: number, epNum: number, progress: number, duration: number) => Promise<void>;
   refreshMe: () => Promise<void>;
-  updateProfile: (data: { name?: string; avatar?: string }) => Promise<void>;
+  updateProfile: (data: {
+    name?: string;
+    avatar?: string;
+    display_name?: string;
+    username?: string;
+    bio?: string;
+    cover_url?: string;
+    location?: string;
+    is_public?: boolean;
+  }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Helper to translate Supabase Auth error messages into friendly user-facing text
 function getFriendlyAuthErrorMessage(error: any): string {
   if (!error) return 'An unexpected authentication error occurred.';
   const msg = error.message || String(error);
@@ -48,6 +59,27 @@ function getFriendlyAuthErrorMessage(error: any): string {
   return msg;
 }
 
+function mapUserRow(data: any, authUserEmail: string, authUserMeta?: any, fallbackAvatar?: string): UserProfile {
+  return {
+    id: data.id,
+    email: data.email || authUserEmail,
+    name: data.name || authUserMeta?.name || authUserEmail.split('@')[0],
+    username: data.username ?? null,
+    display_name: data.display_name ?? data.name ?? null,
+    avatar: data.avatar || fallbackAvatar,
+    cover_url: data.cover_url ?? null,
+    bio: data.bio ?? null,
+    location: data.location ?? null,
+    is_public: data.is_public !== false,
+    total_xp: data.total_xp ?? 0,
+    level: data.level ?? 1,
+    role: (data.role as 'user' | 'admin') || 'user',
+    created_at: data.created_at,
+    updated_at: data.updated_at,
+    last_seen_at: data.last_seen_at ?? null,
+  };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [supabaseUser, setSupabaseUser] = useState<User | null>(null);
@@ -59,27 +91,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ message, type });
-    setTimeout(() => {
-      setToast(null);
-    }, 4000);
+    setTimeout(() => setToast(null), 4000);
   };
 
-  // Fetch the verified profile from public.users. Database errors are not
-  // silently converted into a normal user profile because doing so can make
-  // an admin account appear to have lost its admin role.
-  const fetchUserProfile = async (authUserId: string, authUserEmail: string, authUserMeta?: any): Promise<UserProfile> => {
+  const fetchUserProfile = async (
+    authUserId: string,
+    authUserEmail: string,
+    authUserMeta?: any
+  ): Promise<UserProfile> => {
     const assignedAvatar = getSafeAvatar(authUserMeta?.avatar, authUserId || authUserEmail);
 
     for (let attempt = 0; attempt < 3; attempt++) {
-      const { data, error } = await supabase
-        .from('users')
-        .select('id, email, name, avatar, role, created_at, updated_at')
-        .eq('id', authUserId)
-        .maybeSingle();
+      // Prefer extended columns; fall back to legacy select if migration not applied yet
+      let data: any = null;
+      let error: any = null;
+
+      const extended = await supabase.from('users').select(USER_SELECT).eq('id', authUserId).maybeSingle();
+      if (extended.error && /column|does not exist/i.test(extended.error.message || '')) {
+        const legacy = await supabase
+          .from('users')
+          .select('id, email, name, avatar, role, created_at, updated_at')
+          .eq('id', authUserId)
+          .maybeSingle();
+        data = legacy.data;
+        error = legacy.error;
+      } else {
+        data = extended.data;
+        error = extended.error;
+      }
 
       if (error) {
         if (attempt < 2) {
-          await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+          await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
           continue;
         }
         throw new Error(`Supabase profile lookup failed: ${error.message}`);
@@ -89,32 +132,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         let userAvatar = data.avatar;
         if (!userAvatar || typeof userAvatar !== 'string' || !userAvatar.trim()) {
           userAvatar = assignedAvatar;
-          const { error: avatarError } = await supabase
+          await supabase
             .from('users')
             .update({ avatar: userAvatar, updated_at: new Date().toISOString() })
             .eq('id', authUserId);
-          if (avatarError) console.warn('Could not persist automatic avatar:', avatarError.message);
         }
-
-        return {
-          id: data.id,
-          email: data.email || authUserEmail,
-          name: data.name || authUserMeta?.name || authUserEmail.split('@')[0],
-          avatar: userAvatar,
-          role: (data.role as 'user' | 'admin') || 'user',
-          created_at: data.created_at,
-          updated_at: data.updated_at,
-        };
+        return mapUserRow({ ...data, avatar: userAvatar }, authUserEmail, authUserMeta, assignedAvatar);
       }
 
-      // The Auth trigger normally creates this row automatically. This fallback
-      // makes the app resilient if the trigger was created after an account.
       const newProfile: UserProfile = {
         id: authUserId,
         email: authUserEmail,
         name: authUserMeta?.name || authUserEmail.split('@')[0],
         avatar: assignedAvatar,
         role: 'user',
+        is_public: true,
+        total_xp: 0,
+        level: 1,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
@@ -131,52 +165,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error(`Supabase profile creation failed: ${insertError.message}`);
       }
 
-      // Re-read so the returned profile always reflects the database, including
-      // an admin role that may already exist for this Auth user.
       const { data: createdProfile, error: rereadError } = await supabase
         .from('users')
-        .select('id, email, name, avatar, role, created_at, updated_at')
+        .select(USER_SELECT)
         .eq('id', authUserId)
         .maybeSingle();
 
-      if (rereadError) throw new Error(`Supabase profile re-read failed: ${rereadError.message}`);
-      if (createdProfile) {
-        return {
-          id: createdProfile.id,
-          email: createdProfile.email || authUserEmail,
-          name: createdProfile.name || newProfile.name,
-          avatar: createdProfile.avatar || assignedAvatar,
-          role: (createdProfile.role as 'user' | 'admin') || 'user',
-          created_at: createdProfile.created_at,
-          updated_at: createdProfile.updated_at,
-        };
+      if (rereadError && !/column|does not exist/i.test(rereadError.message || '')) {
+        throw new Error(`Supabase profile re-read failed: ${rereadError.message}`);
       }
 
-      throw new Error('Supabase profile could not be created or loaded.');
+      if (createdProfile) {
+        return mapUserRow(createdProfile, authUserEmail, authUserMeta, assignedAvatar);
+      }
+
+      return newProfile;
     }
 
     throw new Error('Supabase profile lookup failed after multiple attempts.');
   };
 
-  // Load user favorites from Supabase public.watchlist
   const loadUserFavorites = async (userId: string) => {
     try {
-      const { data, error } = await supabase
-        .from('watchlist')
-        .select('anime_mal_id')
-        .eq('user_id', userId);
-
-      if (!error && data) {
-        setFavorites(data.map((row) => Number(row.anime_mal_id)));
-      } else {
-        setFavorites([]);
-      }
+      const { data, error } = await supabase.from('watchlist').select('anime_mal_id').eq('user_id', userId);
+      if (!error && data) setFavorites(data.map((row) => Number(row.anime_mal_id)));
+      else setFavorites([]);
     } catch {
       setFavorites([]);
     }
   };
 
-  // Load user watch history from Supabase public.watch_history
   const loadUserHistory = async (userId: string) => {
     try {
       const { data, error } = await supabase
@@ -184,21 +202,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .select('*')
         .eq('user_id', userId)
         .order('updated_at', { ascending: false });
-
-      if (!error && data) {
-        setWatchHistory(data);
-      } else {
-        setWatchHistory([]);
-      }
+      if (!error && data) setWatchHistory(data);
+      else setWatchHistory([]);
     } catch {
       setWatchHistory([]);
     }
   };
 
-  // Central session refresher
   const refreshMe = async () => {
     try {
-      const { data: { session: currentSession }, error } = await supabase.auth.getSession();
+      const {
+        data: { session: currentSession },
+        error,
+      } = await supabase.auth.getSession();
       if (error || !currentSession || !currentSession.user) {
         setUser(null);
         setSupabaseUser(null);
@@ -216,7 +232,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         currentSession.user.email || '',
         currentSession.user.user_metadata
       );
-
       setUser(profile);
       await Promise.all([
         loadUserFavorites(currentSession.user.id),
@@ -232,7 +247,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Listen to Supabase Auth State Changes
   useEffect(() => {
     refreshMe();
 
@@ -262,21 +276,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
     });
 
-    return () => {
-      subscription.unsubscribe();
-    };
+    return () => subscription.unsubscribe();
   }, []);
 
-  // Supabase Auth Login
   const login = async (email: string, password: string): Promise<UserProfile> => {
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
     });
 
-    if (error || !data.user) {
-      throw new Error(getFriendlyAuthErrorMessage(error));
-    }
+    if (error || !data.user) throw new Error(getFriendlyAuthErrorMessage(error));
 
     setSession(data.session);
     setSupabaseUser(data.user);
@@ -286,15 +295,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data.user.email || email.trim(),
       data.user.user_metadata
     );
-
     setUser(profile);
-    showToast(`Welcome back, ${profile.name}!`);
+    showToast(`Welcome back, ${profile.display_name || profile.name}!`);
     loadUserFavorites(data.user.id);
     loadUserHistory(data.user.id);
     return profile;
   };
 
-  // Supabase Auth Admin Login (verifies profile.role === 'admin' directly from Supabase)
   const adminLogin = async (email: string, password: string): Promise<UserProfile> => {
     const profile = await login(email, password);
     if (profile.role !== 'admin') {
@@ -304,29 +311,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return profile;
   };
 
-  // Supabase Auth Register
   const register = async (email: string, name: string, password: string): Promise<UserProfile> => {
-    // Automatically select a random anime character avatar for every newly registered user
     const selectedAvatar = getRandomAvatar();
 
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
-        data: {
-          name: name.trim(),
-          avatar: selectedAvatar,
-        },
+        data: { name: name.trim(), avatar: selectedAvatar },
       },
     });
 
-    if (error) {
-      throw new Error(getFriendlyAuthErrorMessage(error));
-    }
-
-    if (!data.user) {
-      throw new Error('Failed to create account. Please try again.');
-    }
+    if (error) throw new Error(getFriendlyAuthErrorMessage(error));
+    if (!data.user) throw new Error('Failed to create account. Please try again.');
 
     if (data.session) {
       setSession(data.session);
@@ -338,21 +335,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(profile);
       showToast(`Account created! Welcome, ${profile.name}!`);
       return profile;
-    } else {
-      showToast('Registration successful! Please check your email to confirm your account.', 'info');
-      const tempProfile: UserProfile = {
-        id: data.user.id,
-        email: email.trim(),
-        name: name.trim(),
-        avatar: selectedAvatar,
-        role: 'user',
-        created_at: new Date().toISOString(),
-      };
-      return tempProfile;
     }
+
+    showToast('Registration successful! Please check your email to confirm your account.', 'info');
+    return {
+      id: data.user.id,
+      email: email.trim(),
+      name: name.trim(),
+      avatar: selectedAvatar,
+      role: 'user',
+      is_public: true,
+      total_xp: 0,
+      level: 1,
+      created_at: new Date().toISOString(),
+    };
   };
 
-  // Supabase Auth Sign Out
   const logout = async () => {
     try {
       await supabase.auth.signOut();
@@ -367,7 +365,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     showToast('Logged out successfully', 'info');
   };
 
-  // Watchlist Toggle with Supabase
   const toggleFavorite = async (malId: number): Promise<boolean> => {
     if (!user || !supabaseUser) {
       showToast('Please log in to add anime to your Watchlist.', 'error');
@@ -384,40 +381,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .delete()
           .eq('user_id', supabaseUser.id)
           .eq('anime_mal_id', numMalId);
-
         if (error) throw error;
-
         setFavorites((prev) => prev.filter((id) => id !== numMalId));
         showToast('Removed from Watchlist', 'info');
         return false;
-      } else {
-        const { error } = await supabase.from('watchlist').insert({
-          user_id: supabaseUser.id,
-          anime_mal_id: numMalId,
-        });
-
-        if (error) throw error;
-
-        setFavorites((prev) => [...prev, numMalId]);
-        showToast('Added to Watchlist!', 'success');
-        return true;
       }
+
+      const { error } = await supabase.from('watchlist').insert({
+        user_id: supabaseUser.id,
+        anime_mal_id: numMalId,
+      });
+      if (error) throw error;
+      setFavorites((prev) => [...prev, numMalId]);
+      showToast('Added to Watchlist!', 'success');
+      return true;
     } catch (err: any) {
       showToast(err.message || 'Failed to update watchlist in Supabase.', 'error');
       return exists;
     }
   };
 
-  const isFavorite = (malId: number) => {
-    return favorites.includes(Number(malId));
-  };
+  const isFavorite = (malId: number) => favorites.includes(Number(malId));
 
-  // Watch History Progress saved to Supabase
-  const saveProgress = async (animeMalId: number, epNum: number, progress: number, duration: number) => {
+  const saveProgress = async (
+    animeMalId: number,
+    epNum: number,
+    progress: number,
+    duration: number
+  ) => {
     if (!user || !supabaseUser) return;
     try {
       const completed = duration > 0 && progress / duration > 0.85;
-
       const { data, error } = await supabase
         .from('watch_history')
         .upsert(
@@ -430,9 +424,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             completed,
             updated_at: new Date().toISOString(),
           },
-          {
-            onConflict: 'user_id,anime_mal_id,episode_number',
-          }
+          { onConflict: 'user_id,anime_mal_id,episode_number' }
         )
         .select()
         .maybeSingle();
@@ -454,26 +446,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Update Profile (name, avatar) in public.users
-  const updateProfile = async (data: { name?: string; avatar?: string }) => {
+  const updateProfile = async (data: {
+    name?: string;
+    avatar?: string;
+    display_name?: string;
+    username?: string;
+    bio?: string;
+    cover_url?: string;
+    location?: string;
+    is_public?: boolean;
+  }) => {
     if (!user || !supabaseUser) throw new Error('You must be logged in to update your profile.');
 
-    const updates: any = {
-      updated_at: new Date().toISOString(),
-    };
+    const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (data.name !== undefined) updates.name = data.name.trim();
+    if (data.display_name !== undefined) updates.display_name = data.display_name.trim();
     if (data.avatar !== undefined) updates.avatar = data.avatar.trim();
+    if (data.bio !== undefined) updates.bio = data.bio.trim().slice(0, 500);
+    if (data.cover_url !== undefined) updates.cover_url = data.cover_url.trim();
+    if (data.location !== undefined) updates.location = data.location.trim().slice(0, 80);
+    if (data.is_public !== undefined) updates.is_public = data.is_public;
+    if (data.username !== undefined) {
+      const u = data.username
+        .toLowerCase()
+        .replace(/[^a-z0-9_]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 24);
+      if (u.length < 3) throw new Error('Username must be at least 3 characters.');
+      updates.username = u;
+    }
 
-    const { error } = await supabase
-      .from('users')
-      .update(updates)
-      .eq('id', supabaseUser.id);
-
+    const { error } = await supabase.from('users').update(updates).eq('id', supabaseUser.id);
     if (error) {
+      if (error.code === '23505') throw new Error('That username is already taken.');
       throw new Error(error.message || 'Failed to update profile.');
     }
 
-    setUser((prev) => (prev ? { ...prev, ...updates } : null));
+    setUser((prev) => (prev ? { ...prev, ...updates } as UserProfile : null));
     showToast('Profile updated successfully!');
   };
 
@@ -507,8 +516,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
 }

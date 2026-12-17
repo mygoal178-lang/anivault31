@@ -45,6 +45,12 @@ const RequestPage = lazy(() =>
 const LegalPage = lazy(() =>
   import('./pages/LegalPage').then((m) => ({ default: m.LegalPage }))
 );
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
 
 function RouteFallback() {
   return (
@@ -75,7 +81,6 @@ export function AppContent() {
       window.history.pushState({}, '', path);
     }
     setCurrentPath(path);
-    // Don't force scroll-to-top on replace (episode switches); keep it for real page navigations
     if (!options?.replace) {
       window.scrollTo(0, 0);
     }
@@ -86,9 +91,7 @@ export function AppContent() {
     currentPath.includes('?') ? currentPath.split('?')[1] : ''
   );
 
-  // SEO metadata for static routes (dynamic pages set their own via setPageSeo)
   useEffect(() => {
-    // Skip generic titles for anime/watch — those pages set rich meta after data loads
     if (pathname.startsWith('/anime/') || pathname.startsWith('/watch/')) {
       return;
     }
@@ -96,14 +99,16 @@ export function AppContent() {
     if (pathname === '/') {
       setPageSeo({
         title: 'AniVault - Watch Anime Online',
-        description: 'Discover anime, explore new releases, and watch your favorite anime free in HD on AniVault. Sub & Dub available.',
+        description:
+          'Discover anime, explore new releases, and watch your favorite anime free in HD on AniVault. Sub & Dub available.',
         url: '/',
         image: '/landing/zoro-hero.webp',
       });
     } else if (pathname === '/home') {
       setPageSeo({
         title: 'Watch Free Anime Online in HD',
-        description: 'Browse trending, top-rated, and recently updated anime. Stream free subtitled and dubbed episodes on AniVault.',
+        description:
+          'Browse trending, top-rated, and recently updated anime. Stream free subtitled and dubbed episodes on AniVault.',
         url: '/home',
       });
     } else if (pathname === '/search') {
@@ -116,19 +121,35 @@ export function AppContent() {
         url: pathname + (currentPath.includes('?') ? '?' + currentPath.split('?')[1] : ''),
       });
     } else if (pathname === '/watchlist') {
-      setPageSeo({ title: 'My Saved Watchlist', description: 'Your personal anime watchlist on AniVault.', url: '/watchlist', noindex: true });
+      setPageSeo({
+        title: 'My Saved Watchlist',
+        description: 'Your personal anime watchlist on AniVault.',
+        url: '/watchlist',
+        noindex: true,
+      });
     } else if (pathname === '/updated' || pathname === '/updates') {
       setPageSeo({
         title: 'Recently Updated Anime',
-        description: 'See the latest anime episodes added to AniVault. Watch newly uploaded episodes free in HD.',
+        description:
+          'See the latest anime episodes added to AniVault. Watch newly uploaded episodes free in HD.',
         url: pathname,
       });
     } else if (pathname === '/history') {
-      setPageSeo({ title: 'Watch History', description: 'Continue watching where you left off on AniVault.', url: '/history', noindex: true });
+      setPageSeo({
+        title: 'Watch History',
+        description: 'Continue watching where you left off on AniVault.',
+        url: '/history',
+        noindex: true,
+      });
     } else if (pathname === '/admin') {
       setPageSeo({ title: 'Admin CMS', description: 'AniVault admin dashboard.', url: '/admin', noindex: true });
     } else if (pathname === '/login') {
-      setPageSeo({ title: 'Sign In / Register', description: 'Sign in or create an AniVault account to save your watchlist and history.', url: '/login', noindex: true });
+      setPageSeo({
+        title: 'Sign In / Register',
+        description: 'Sign in or create an AniVault account to save your watchlist and history.',
+        url: '/login',
+        noindex: true,
+      });
     } else if (pathname === '/genres') {
       setPageSeo({
         title: 'Anime Genres & Categories',
@@ -141,14 +162,31 @@ export function AppContent() {
         description: 'Request your favorite anime to be added to AniVault. No account required.',
         url: '/request',
       });
+    } else if (pathname === '/profile' || pathname.startsWith('/profile/')) {
+      setPageSeo({
+        title: 'User Profile',
+        description: 'AniVault user profile, anime list, and community activity.',
+        url: pathname,
+        noindex: true,
+      });
+    } else if (pathname === '/settings') {
+      setPageSeo({
+        title: 'Account Settings',
+        description: 'Manage your AniVault profile and preferences.',
+        url: '/settings',
+        noindex: true,
+      });
     } else if (pathname === '/about' || pathname === '/privacy' || pathname === '/terms') {
       // LegalPage sets its own SEO
     } else {
-      setPageSeo({ title: 'Anime Streaming Platform', description: 'Watch free anime online on AniVault.', url: pathname });
+      setPageSeo({
+        title: 'Anime Streaming Platform',
+        description: 'Watch free anime online on AniVault.',
+        url: pathname,
+      });
     }
   }, [pathname, currentPath]);
 
-  // Root Landing Page View
   if (pathname === '/') {
     return (
       <Suspense fallback={<RouteFallback />}>
@@ -157,9 +195,7 @@ export function AppContent() {
     );
   }
 
-  // Route matching logic for internal pages
   const renderRoute = () => {
-    // Watch Page: /watch/:malId/:epNum  OR  /watch/:slug-malId/:epNum
     const watchMatch = pathname.match(/^\/watch\/([^/]+)\/(\d+(?:\.\d+)?)$/);
     if (watchMatch) {
       const malId = parseMalIdFromSegment(watchMatch[1]);
@@ -169,7 +205,6 @@ export function AppContent() {
       }
     }
 
-    // Watch without episode: /watch/:malId or /watch/:slug-malId → default to episode 1
     const watchNoEpMatch = pathname.match(/^\/watch\/([^/]+)$/);
     if (watchNoEpMatch) {
       const malId = parseMalIdFromSegment(watchNoEpMatch[1]);
@@ -178,7 +213,6 @@ export function AppContent() {
       }
     }
 
-    // Anime Details Page: /anime/:malId  OR  /anime/:slug-malId
     const animeMatch = pathname.match(/^\/anime\/([^/]+)$/);
     if (animeMatch) {
       const malId = parseMalIdFromSegment(animeMatch[1]);
@@ -187,7 +221,22 @@ export function AppContent() {
       }
     }
 
-    // Search Page: /search
+    // Profile: /profile or /profile/:usernameOrId
+    const profileMatch = pathname.match(/^\/profile(?:\/([^/]+))?$/);
+    if (profileMatch) {
+      return (
+        <ProfilePage
+          navigate={navigate}
+          profileKey={profileMatch[1]}
+          initialTab={searchParams.get('tab') || undefined}
+        />
+      );
+    }
+
+    if (pathname === '/settings') {
+      return <SettingsPage navigate={navigate} />;
+    }
+
     if (pathname === '/search') {
       const q = searchParams.get('q') || '';
       const genre = searchParams.get('genre') || '';

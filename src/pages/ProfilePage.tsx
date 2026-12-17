@@ -33,6 +33,7 @@ import {
 } from '../services/profileService';
 import { ContinueWatchingSection } from '../components/profile/ContinueWatchingSection';
 import { MyAnimeListSection } from '../components/profile/MyAnimeListSection';
+import { AnimeReviewsSection } from '../components/reviews/AnimeReviewsSection';
 
 interface ProfilePageProps {
   navigate: (route: string) => void;
@@ -359,11 +360,7 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
                   <h3 className="text-sm font-black uppercase tracking-wide text-white border-l-4 border-rose-600 pl-3">
                     Continue Watching
                   </h3>
-                  <button
-                    type="button"
-                    onClick={() => setTab('continue')}
-                    className="text-[11px] font-bold text-rose-400 hover:text-rose-300"
-                  >
+                  <button type="button" onClick={() => setTab('continue')} className="text-[11px] font-bold text-rose-400 hover:text-rose-300">
                     View all
                   </button>
                 </div>
@@ -373,37 +370,25 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
 
             {isOwnProfile && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <button
-                  onClick={() => navigate('/watchlist')}
-                  className="rounded-2xl border border-white/5 bg-black/40 p-4 text-center hover:border-rose-600/40 transition-all"
-                >
+                <button onClick={() => navigate('/watchlist')} className="rounded-2xl border border-white/5 bg-black/40 p-4 text-center hover:border-rose-600/40 transition-all">
                   <Heart className="mx-auto h-5 w-5 text-rose-500 mb-1" />
                   <p className="text-lg font-black text-white">{favorites.length}</p>
                   <p className="text-[10px] text-slate-500 font-bold uppercase">Watchlist</p>
                 </button>
-                <button
-                  onClick={() => navigate('/history')}
-                  className="rounded-2xl border border-white/5 bg-black/40 p-4 text-center hover:border-rose-600/40 transition-all"
-                >
+                <button onClick={() => navigate('/history')} className="rounded-2xl border border-white/5 bg-black/40 p-4 text-center hover:border-rose-600/40 transition-all">
                   <History className="mx-auto h-5 w-5 text-rose-500 mb-1" />
                   <p className="text-lg font-black text-white">{watchHistory.length}</p>
                   <p className="text-[10px] text-slate-500 font-bold uppercase">History</p>
                 </button>
-                <button
-                  onClick={() => setTab('list')}
-                  className="rounded-2xl border border-white/5 bg-black/40 p-4 text-center hover:border-rose-600/40 transition-all"
-                >
+                <button onClick={() => setTab('list')} className="rounded-2xl border border-white/5 bg-black/40 p-4 text-center hover:border-rose-600/40 transition-all">
                   <List className="mx-auto h-5 w-5 text-rose-500 mb-1" />
                   <p className="text-lg font-black text-white">{stats.total_anime_completed}</p>
                   <p className="text-[10px] text-slate-500 font-bold uppercase">Completed</p>
                 </button>
-                <button
-                  onClick={() => setTab('achievements')}
-                  className="rounded-2xl border border-white/5 bg-black/40 p-4 text-center hover:border-rose-600/40 transition-all"
-                >
-                  <Trophy className="mx-auto h-5 w-5 text-rose-500 mb-1" />
-                  <p className="text-lg font-black text-white">—</p>
-                  <p className="text-[10px] text-slate-500 font-bold uppercase">Badges</p>
+                <button onClick={() => setTab('reviews')} className="rounded-2xl border border-white/5 bg-black/40 p-4 text-center hover:border-rose-600/40 transition-all">
+                  <MessageSquare className="mx-auto h-5 w-5 text-rose-500 mb-1" />
+                  <p className="text-lg font-black text-white">{stats.total_reviews}</p>
+                  <p className="text-[10px] text-slate-500 font-bold uppercase">Reviews</p>
                 </button>
               </div>
             )}
@@ -430,10 +415,7 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
                 : 'Watchlist is private to each user.'}
             </p>
             {isOwnProfile && (
-              <button
-                onClick={() => navigate('/watchlist')}
-                className="rounded-full bg-rose-600 hover:bg-rose-700 px-5 py-2 text-xs font-black text-white"
-              >
+              <button onClick={() => navigate('/watchlist')} className="rounded-full bg-rose-600 hover:bg-rose-700 px-5 py-2 text-xs font-black text-white">
                 Open Watchlist
               </button>
             )}
@@ -444,34 +426,25 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
           <div className="text-center py-8">
             <History className="mx-auto h-10 w-10 text-slate-600 mb-2" />
             <p className="text-sm text-slate-300 mb-4">
-              {isOwnProfile
-                ? `${watchHistory.length} history entries recorded.`
-                : 'Watch history is private.'}
+              {isOwnProfile ? `${watchHistory.length} history entries recorded.` : 'Watch history is private.'}
             </p>
             {isOwnProfile && (
-              <button
-                onClick={() => navigate('/history')}
-                className="rounded-full bg-rose-600 hover:bg-rose-700 px-5 py-2 text-xs font-black text-white"
-              >
+              <button onClick={() => navigate('/history')} className="rounded-full bg-rose-600 hover:bg-rose-700 px-5 py-2 text-xs font-black text-white">
                 Open History
               </button>
             )}
           </div>
         )}
 
-        {(tab === 'reviews' || tab === 'achievements' || tab === 'followers' || tab === 'following') && (
+        {tab === 'reviews' && (
+          <AnimeReviewsSection userId={profile.id} navigate={navigate} showWriteForm={false} />
+        )}
+
+        {(tab === 'achievements' || tab === 'followers' || tab === 'following') && (
           <EmptyState
-            icon={tab === 'achievements' ? Trophy : tab === 'reviews' ? MessageSquare : Users}
-            title={
-              tab === 'reviews'
-                ? 'Reviews'
-                : tab === 'achievements'
-                  ? 'Achievements'
-                  : tab === 'followers'
-                    ? 'Followers'
-                    : 'Following'
-            }
-            hint="Full social features land in the next stages. Lists and Continue Watching are live now."
+            icon={tab === 'achievements' ? Trophy : Users}
+            title={tab === 'achievements' ? 'Achievements' : tab === 'followers' ? 'Followers' : 'Following'}
+            hint="Follows activity and achievements unlock in upcoming stages."
           />
         )}
       </div>
@@ -483,28 +456,16 @@ function EmptyState({
   icon: Icon,
   title,
   hint,
-  actionLabel,
-  onAction,
 }: {
   icon: React.ElementType;
   title: string;
   hint: string;
-  actionLabel?: string;
-  onAction?: () => void;
 }) {
   return (
     <div className="rounded-2xl border border-dashed border-white/10 bg-black/20 p-10 text-center">
       <Icon className="mx-auto h-10 w-10 text-slate-600 mb-3" />
       <h3 className="text-sm font-black uppercase text-white">{title}</h3>
       <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">{hint}</p>
-      {actionLabel && onAction && (
-        <button
-          onClick={onAction}
-          className="mt-5 rounded-full bg-rose-600 hover:bg-rose-700 px-5 py-2 text-xs font-black text-white"
-        >
-          {actionLabel}
-        </button>
-      )}
     </div>
   );
 }

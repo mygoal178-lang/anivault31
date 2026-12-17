@@ -157,14 +157,30 @@ export interface LocalEpisodeRecord {
   updated_at: string;
 }
 
+/** Extended user profile (maps to public.users) */
 export interface UserProfile {
   id: string;
   email: string;
   name: string;
+  username?: string | null;
+  display_name?: string | null;
   avatar?: string | null;
+  cover_url?: string | null;
+  bio?: string | null;
+  location?: string | null;
+  is_public?: boolean;
+  total_xp?: number;
+  level?: number;
   role: 'admin' | 'user';
   created_at: string;
   updated_at?: string;
+  last_seen_at?: string | null;
+  // Computed / joined (optional)
+  followers_count?: number;
+  following_count?: number;
+  total_anime_watched?: number;
+  total_episodes_watched?: number;
+  total_reviews?: number;
 }
 
 export interface WatchHistoryRecord {
@@ -185,18 +201,105 @@ export interface FavoriteRecord {
   created_at: string;
 }
 
-// Personalization & Social Models
+export type AnimeListStatus =
+  | 'watching'
+  | 'completed'
+  | 'plan_to_watch'
+  | 'on_hold'
+  | 'dropped';
+
+export interface UserAnimeListRecord {
+  id: string;
+  user_id: string;
+  anime_mal_id: number;
+  status: AnimeListStatus;
+  score?: number | null;
+  episodes_watched: number;
+  notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReviewRecord {
+  id: string;
+  user_id: string;
+  anime_mal_id: number;
+  rating: number;
+  review_text?: string | null;
+  likes_count: number;
+  created_at: string;
+  updated_at: string;
+  // joined
+  user?: Pick<UserProfile, 'id' | 'name' | 'username' | 'avatar' | 'display_name'>;
+}
+
 export interface CommentRecord {
   id: string;
-  anime_mal_id: number;
+  review_id?: string;
+  anime_mal_id?: number;
   episode_number?: number | null;
   user_id?: string;
-  user_name: string;
+  user_name?: string;
   user_avatar?: string;
-  comment: string;
-  likes: number;
+  parent_comment_id?: string | null;
+  comment?: string;
+  comment_text?: string;
+  likes?: number;
   liked_by?: string[];
   created_at: string;
+}
+
+export interface UserFollowRecord {
+  id: string;
+  follower_id: string;
+  following_id: string;
+  created_at: string;
+}
+
+export interface Achievement {
+  id: string;
+  name: string;
+  description: string;
+  icon?: string | null;
+  xp_reward: number;
+  requirement_type: string;
+  requirement_value: number;
+}
+
+export interface UserAchievement {
+  id: string;
+  user_id: string;
+  achievement_id: string;
+  unlocked_at: string;
+  achievement?: Achievement;
+}
+
+export interface NotificationRecord {
+  id: string;
+  user_id: string;
+  actor_id?: string | null;
+  notification_type: string;
+  reference_id?: string | null;
+  message?: string | null;
+  is_read: boolean;
+  created_at: string;
+  actor?: Pick<UserProfile, 'id' | 'name' | 'username' | 'avatar' | 'display_name'>;
+}
+
+export interface UserPreferences {
+  user_id: string;
+  notification_settings: {
+    follows?: boolean;
+    likes?: boolean;
+    replies?: boolean;
+    activity?: boolean;
+  };
+  privacy_settings: {
+    profile_public?: boolean;
+    list_public?: boolean;
+    activity_public?: boolean;
+  };
+  updated_at: string;
 }
 
 export interface SiteStats {
@@ -267,4 +370,23 @@ export interface SiteAnime {
   local?: LocalAnimeRecord | null;
   episodes: LocalEpisodeRecord[];
   latest_episode_number?: number | null;
+}
+
+/** Level labels for gamification UI */
+export const LEVEL_LABELS: Record<number, string> = {
+  1: 'Newbie',
+  5: 'Anime Fan',
+  10: 'Otaku',
+  20: 'Elite Otaku',
+  30: 'Anime Master',
+  50: 'Anime Legend',
+};
+
+export function getLevelLabel(level: number): string {
+  if (level >= 50) return LEVEL_LABELS[50];
+  if (level >= 30) return LEVEL_LABELS[30];
+  if (level >= 20) return LEVEL_LABELS[20];
+  if (level >= 10) return LEVEL_LABELS[10];
+  if (level >= 5) return LEVEL_LABELS[5];
+  return LEVEL_LABELS[1];
 }

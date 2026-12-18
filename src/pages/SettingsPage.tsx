@@ -10,10 +10,10 @@ import {
   Loader2,
   LogOut,
   Trash2,
-  Image as ImageIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getSafeAvatar, ANIME_AVATARS, DEFAULT_FALLBACK_AVATAR } from '../lib/avatars';
+import { ANIME_COVERS, getSafeCover } from '../lib/covers';
 import { updateUserProfile, fetchOrCreatePreferences } from '../services/profileService';
 import { supabase } from '../lib/supabase';
 import type { UserPreferences } from '../types';
@@ -151,6 +151,8 @@ export function SettingsPage({ navigate }: SettingsPageProps) {
     { id: 'notifications' as const, label: 'Notifications', icon: Bell },
   ];
 
+  const previewCover = getSafeCover(coverUrl);
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
       <div>
@@ -192,6 +194,7 @@ export function SettingsPage({ navigate }: SettingsPageProps) {
         <div className="flex-1 rounded-3xl border border-white/5 bg-[#0a0a10] p-5 sm:p-6 space-y-5">
           {section === 'profile' && (
             <>
+              {/* Avatar */}
               <div className="flex items-center gap-4">
                 <img
                   src={getSafeAvatar(avatar, user.id)}
@@ -214,13 +217,58 @@ export function SettingsPage({ navigate }: SettingsPageProps) {
                     type="button"
                     onClick={() => setAvatar(a.url)}
                     className={`rounded-xl overflow-hidden border-2 transition-all ${
-                      avatar === a.url ? 'border-rose-500 scale-105' : 'border-transparent opacity-70 hover:opacity-100'
+                      avatar === a.url || avatar?.split('?')[0] === a.url.split('?')[0]
+                        ? 'border-rose-500 scale-105'
+                        : 'border-transparent opacity-70 hover:opacity-100'
                     }`}
                     title={a.name}
                   >
                     <img src={a.url} alt={a.name} className="aspect-square object-cover" />
                   </button>
                 ))}
+              </div>
+
+              {/* Cover background */}
+              <div className="pt-2">
+                <p className="text-xs font-bold text-white mb-1">Profile cover background</p>
+                <p className="text-[10px] text-slate-500 mb-2">Pick a banner for your profile page</p>
+
+                <div className="relative h-24 sm:h-28 w-full overflow-hidden rounded-2xl border border-white/10 mb-3">
+                  <img
+                    src={previewCover}
+                    alt="Cover preview"
+                    className="h-full w-full object-cover opacity-80"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a10] via-transparent to-transparent" />
+                  <span className="absolute bottom-2 left-3 text-[10px] font-bold uppercase tracking-wider text-white/80">
+                    Preview
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {ANIME_COVERS.map((c) => {
+                    const selected =
+                      coverUrl === c.url || coverUrl?.split('?')[0] === c.url.split('?')[0];
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setCoverUrl(c.url)}
+                        className={`relative overflow-hidden rounded-xl border-2 transition-all text-left ${
+                          selected
+                            ? 'border-rose-500 ring-1 ring-rose-500/40'
+                            : 'border-transparent opacity-75 hover:opacity-100'
+                        }`}
+                        title={c.name}
+                      >
+                        <img src={c.url} alt={c.name} className="aspect-video w-full object-cover" />
+                        <span className="absolute inset-x-0 bottom-0 bg-black/55 px-1.5 py-0.5 text-[9px] font-bold text-white truncate">
+                          {c.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <Field label="Display name" value={displayName} onChange={setDisplayName} />
@@ -242,12 +290,6 @@ export function SettingsPage({ navigate }: SettingsPageProps) {
                 <p className="text-[10px] text-slate-500 mt-0.5">{bio.length}/500</p>
               </div>
               <Field label="Location (optional)" value={location} onChange={setLocation} />
-              <Field
-                label="Cover image URL (optional)"
-                value={coverUrl}
-                onChange={setCoverUrl}
-                hint="Paste an image URL for your profile banner"
-              />
 
               <button
                 onClick={saveProfile}

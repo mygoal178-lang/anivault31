@@ -1,5 +1,5 @@
 // AniVault Anime Avatar System
-// 16 unique, non-copyrighted original anime character avatars
+// 16 popular anime character profile pictures
 
 export interface AnimeAvatarOption {
   id: string;
@@ -9,25 +9,25 @@ export interface AnimeAvatarOption {
 }
 
 export const ANIME_AVATARS: AnimeAvatarOption[] = [
-  { id: 'avatar-01', name: 'Shadow Ninja', url: '/avatars/avatar-01.svg', style: 'Ninja' },
-  { id: 'avatar-02', name: 'Sakura Mage', url: '/avatars/avatar-02.svg', style: 'Anime Girl / Mage' },
-  { id: 'avatar-03', name: 'Cyberpunk Netrunner', url: '/avatars/avatar-03.svg', style: 'Cyberpunk' },
-  { id: 'avatar-04', name: 'Flame Brawler', url: '/avatars/avatar-04.svg', style: 'Anime Boy / Warrior' },
-  { id: 'avatar-05', name: 'Cosmic Sorceress', url: '/avatars/avatar-05.svg', style: 'Fantasy / Sorceress' },
-  { id: 'avatar-06', name: 'Ronin Blade', url: '/avatars/avatar-06.svg', style: 'Samurai' },
-  { id: 'avatar-07', name: 'Golden Paladin', url: '/avatars/avatar-07.svg', style: 'Paladin / Knight' },
-  { id: 'avatar-08', name: 'Mecha Pilot', url: '/avatars/avatar-08.svg', style: 'Sci-Fi / Mecha' },
-  { id: 'avatar-09', name: 'Forest Ranger', url: '/avatars/avatar-09.svg', style: 'Elven / Archer' },
-  { id: 'avatar-10', name: 'Spirit Kitsune', url: '/avatars/avatar-10.svg', style: 'Kitsune / Shrine' },
-  { id: 'avatar-11', name: 'Phantom Reaper', url: '/avatars/avatar-11.svg', style: 'Gothic / Reaper' },
-  { id: 'avatar-12', name: 'Astral Alchemist', url: '/avatars/avatar-12.svg', style: 'Scholar / Alchemist' },
-  { id: 'avatar-13', name: 'Dragon Slayer', url: '/avatars/avatar-13.svg', style: 'Dragon Warrior' },
-  { id: 'avatar-14', name: 'Starlight Idol', url: '/avatars/avatar-14.svg', style: 'School / Idol' },
-  { id: 'avatar-15', name: 'Shadow Assassin', url: '/avatars/avatar-15.svg', style: 'Stealth / Assassin' },
-  { id: 'avatar-16', name: 'Celestial Sage', url: '/avatars/avatar-16.svg', style: 'Celestial / Sage' },
+  { id: 'avatar-01', name: 'Luffy', url: '/avatars/avatar-01.png', style: 'One Piece' },
+  { id: 'avatar-02', name: 'Zoro', url: '/avatars/avatar-02.png', style: 'One Piece' },
+  { id: 'avatar-03', name: 'Naruto', url: '/avatars/avatar-03.png', style: 'Naruto' },
+  { id: 'avatar-04', name: 'Itachi', url: '/avatars/avatar-04.png', style: 'Naruto' },
+  { id: 'avatar-05', name: 'Gojo', url: '/avatars/avatar-05.png', style: 'Jujutsu Kaisen' },
+  { id: 'avatar-06', name: 'Tanjiro', url: '/avatars/avatar-06.png', style: 'Demon Slayer' },
+  { id: 'avatar-07', name: 'Goku', url: '/avatars/avatar-07.png', style: 'Dragon Ball' },
+  { id: 'avatar-08', name: 'Eren', url: '/avatars/avatar-08.png', style: 'Attack on Titan' },
+  { id: 'avatar-09', name: 'Levi', url: '/avatars/avatar-09.png', style: 'Attack on Titan' },
+  { id: 'avatar-10', name: 'Ichigo', url: '/avatars/avatar-10.png', style: 'Bleach' },
+  { id: 'avatar-11', name: 'Shanks', url: '/avatars/avatar-11.png', style: 'One Piece' },
+  { id: 'avatar-12', name: 'Saitama', url: '/avatars/avatar-12.png', style: 'One Punch Man' },
+  { id: 'avatar-13', name: 'Light Yagami', url: '/avatars/avatar-13.png', style: 'Death Note' },
+  { id: 'avatar-14', name: 'L', url: '/avatars/avatar-14.png', style: 'Death Note' },
+  { id: 'avatar-15', name: 'Edward Elric', url: '/avatars/avatar-15.png', style: 'Fullmetal Alchemist' },
+  { id: 'avatar-16', name: 'Rimuru', url: '/avatars/avatar-16.png', style: 'That Time I Got Reincarnated as a Slime' },
 ];
 
-export const DEFAULT_FALLBACK_AVATAR = '/avatars/avatar-01.svg';
+export const DEFAULT_FALLBACK_AVATAR = '/avatars/avatar-01.png';
 
 /**
  * Randomly pick one avatar from the 16 anime options on new registration

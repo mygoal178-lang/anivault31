@@ -30,6 +30,21 @@ export const ANIME_AVATARS: AnimeAvatarOption[] = [
 export const DEFAULT_FALLBACK_AVATAR = '/avatars/avatar-01.png';
 
 /**
+ * Normalize avatar paths:
+ * - ensure leading slash
+ * - convert legacy .svg avatar paths to .png (old generated icons were removed)
+ */
+function normalizeAvatarUrl(url: string): string {
+  let u = url.trim();
+  if (u.startsWith('avatars/')) u = `/${u}`;
+  // Legacy SVG avatars no longer exist — map them to the new PNG set
+  if (/^\/avatars\/avatar-\d{2}\.svg$/i.test(u)) {
+    u = u.replace(/\.svg$/i, '.png');
+  }
+  return u;
+}
+
+/**
  * Randomly pick one avatar from the 16 anime options on new registration
  */
 export function getRandomAvatar(): string {
@@ -46,14 +61,14 @@ export function getDeterministicAvatar(seed?: string | null): string {
   if (!seed || typeof seed !== 'string' || !seed.trim()) {
     return DEFAULT_FALLBACK_AVATAR;
   }
-  
+
   let hash = 0;
   for (let i = 0; i < seed.length; i++) {
     const char = seed.charCodeAt(i);
     hash = (hash << 5) - hash + char;
     hash |= 0; // Convert to 32bit integer
   }
-  
+
   const index = Math.abs(hash) % ANIME_AVATARS.length;
   return ANIME_AVATARS[index].url;
 }
@@ -63,14 +78,12 @@ export function getDeterministicAvatar(seed?: string | null): string {
  * Returns the stored avatar URL if present and valid,
  * or deterministically calculates one from the provided seed (user ID / email),
  * never returning an empty string or null.
+ *
+ * Also rewrites any leftover .svg avatar paths to .png so existing DB rows keep working.
  */
 export function getSafeAvatar(avatarUrl?: string | null, seed?: string | null): string {
   if (avatarUrl && typeof avatarUrl === 'string' && avatarUrl.trim()) {
-    // If it's a relative path starting with avatars/ without slash, fix it
-    if (avatarUrl.startsWith('avatars/')) {
-      return `/${avatarUrl}`;
-    }
-    return avatarUrl.trim();
+    return normalizeAvatarUrl(avatarUrl);
   }
   return getDeterministicAvatar(seed);
 }

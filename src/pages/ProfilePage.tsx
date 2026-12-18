@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getSafeAvatar, DEFAULT_FALLBACK_AVATAR } from '../lib/avatars';
+import { getSafeCover } from '../lib/covers';
 import { getLevelLabel, UserProfile } from '../types';
 import {
   fetchPublicProfile,
@@ -197,9 +198,7 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
   const displayName = profile.display_name || profile.name;
   const level = profile.level ?? 1;
   const xp = profile.total_xp ?? 0;
-  const cover =
-    profile.cover_url ||
-    'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1600&q=80';
+  const cover = getSafeCover(profile.cover_url);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
@@ -216,7 +215,7 @@ export function ProfilePage({ navigate, profileKey, initialTab }: ProfilePagePro
             referrerPolicy="no-referrer"
             onError={(e) => {
               const t = e.currentTarget;
-              if (!t.src.endsWith(DEFAULT_FALLBACK_AVATAR)) t.src = DEFAULT_FALLBACK_AVATAR;
+              if (!t.src.includes(DEFAULT_FALLBACK_AVATAR.split('?')[0])) t.src = DEFAULT_FALLBACK_AVATAR;
             }}
             className="h-24 w-24 sm:h-28 sm:w-28 rounded-2xl border-4 border-[#0a0a10] object-cover shadow-xl shadow-rose-600/20 bg-slate-900"
           />

@@ -206,8 +206,11 @@ export const api = {
   },
 
   // Public Anime Catalog & Episode API (Pure Supabase data)
-  async getSiteAnimeList(): Promise<SiteAnime[]> {
-    return fetchJson<SiteAnime[]>('/api/anime');
+  // Default is lightweight (latest_episode_number only). Pass includeEpisodes: true
+  // for admin screens that need the full episode arrays.
+  async getSiteAnimeList(options?: { includeEpisodes?: boolean }): Promise<SiteAnime[]> {
+    const qs = options?.includeEpisodes ? '?include_episodes=1' : '';
+    return fetchJson<SiteAnime[]>(`/api/anime${qs}`);
   },
 
   async getUpdatedAnimeCatalog(filters: SearchFilters = {}): Promise<{
